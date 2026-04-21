@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Course Management Portal</title>
+
+<style>
+body {
+  font-family: Arial;
+  padding: 20px;
+}
+
+.course {
+  border: 1px solid #ccc;
+  padding: 10px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+
+.full {
+  color: red;
+}
+
+mark {
+  background: yellow;
+}
+
+/* Modal */
+.modal {
+  display: none;
+  position: fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+  background: white;
+  padding: 20px;
+  margin: 10% auto;
+  width: 300px;
+}
+body {
+  font-family: Arial;
+  background: #f4f6f9;
+  padding: 20px;
+}
+
+#courseList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+/* Card */
+.course {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+  transition: 0.3s;
+}
+.course:hover {
+  transform: translateY(-5px);
+}
+
+/* Header */
+.top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: gray;
+}
+
+/* Badge */
+.badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.open {
+  background: #d4f5e9;
+  color: green;
+}
+.full {
+  background: #ffd6d6;
+  color: red;
+}
+
+/* Footer */
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+
+button {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 8px;
+  background: #2f6fed;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: gray;
+}
+</style>
+
+</head>
+<body>
+
+<h1>🎓 Course Portal</h1>
+
+<!-- FILTER -->
+<select id="filterDept">
+  <option value="all">All Departments</option>
+  <option value="CSE">CSE</option>
+  <option value="ECE">ECE</option>
+</select>
+
+<!-- SORT -->
+<select id="sortSeats">
+  <option value="">Sort</option>
+  <option value="low">Seats Low → High</option>
+  <option value="high">Seats High → Low</option>
+</select>
+
+<!-- AVAILABLE -->
+<label>
+  <input type="checkbox" id="availableOnly"> Available Only
+</label>
+
+<!-- SEARCH -->
+<input type="text" id="search" placeholder="Search course...">
+
+<hr>
+
+<!-- ADD COURSE -->
+<h3>Add Course</h3>
+<input id="name" placeholder="Course Name">
+<input id="dept" placeholder="Department">
+<input id="seats" type="number" placeholder="Seats">
+<button onclick="addCourse()">Add</button>
+
+<hr>
+
+<div id="courseList"></div>
+
+<!-- MODAL -->
+<div id="modal" class="modal">
+  <div class="modal-content">
+    <h3 id="modalTitle"></h3>
+    <p id="modalDept"></p>
+    <p id="modalSeats"></p>
+    <button onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<script>
+
+// Load from LocalStorage
+let courses = JSON.parse(localStorage.getItem("courses")) || [
+  {name:"JavaScript", dept:"CSE", seats:5},
+  {name:"Python", dept:"CSE", seats:2},
+  {name:"Networks", dept:"ECE", seats:0}
+];
+
+// Save
+function save() {
+  localStorage.setItem("courses", JSON.stringify(courses));
+}
+
+// Render UI
+function render() {
+  let list = document.getElementById("courseList");
+  let filter = document.getElementById("filterDept").value;
+  let sort = document.getElementById("sortSeats").value;
+  let available = document.getElementById("availableOnly").checked;
+  let search = document.getElementById("search").value.toLowerCase();
+
+  let data = courses.filter(c => {
+    return (filter === "all" || c.dept === filter) &&
+           (!available || c.seats > 0) &&
+           c.name.toLowerCase().includes(search);
+  });
+
+  // Sorting
+  if (sort === "low") data.sort((a,b)=>a.seats-b.seats);
+  if (sort === "high") data.sort((a,b)=>b.seats-a.seats);
+
+  list.innerHTML = "";
+
+  data.forEach((c, index) => {
+
+    let name = c.name.replace(
+      new RegExp(search, "gi"),
+      match => `<mark>${match}</mark>`
+    );
+
+    list.innerHTML += `
+      <div class="course" onclick="showDetails(${index})">
+        <h3>${name}</h3>
+        <p>Dept: ${c.dept}</p>
+        <p>Seats: 
+          <span class="${c.seats===0?'full':''}">
+            ${c.seats===0 ? 'Full' : c.seats}
+          </span>
+        </p>
+        <button onclick="event.stopPropagation(); enroll(${index})"
+          ${c.seats===0 ? 'disabled' : ''}>
+          Enroll
+        </button>
+      </div>
+    `;
+  });
+
+  save();
+}
+
+// Enroll
+function enroll(i) {
+  if (courses[i].seats > 0) {
+    courses[i].seats--;
+    render();
+  }
+}
+
+// Add Course
+function addCourse() {
+  let name = document.getElementById("name").value;
+  let dept = document.getElementById("dept").value;
+  let seats = parseInt(document.getElementById("seats").value);
+
+  if (!name || !dept || isNaN(seats)) return alert("Fill all fields");
+
+  courses.push({name, dept, seats});
+  render();
+}
+
+// Modal
+function showDetails(i) {
+  let c = courses[i];
+  document.getElementById("modalTitle").innerText = c.name;
+  document.getElementById("modalDept").innerText = "Dept: " + c.dept;
+  document.getElementById("modalSeats").innerText =
+    "Seats: " + (c.seats === 0 ? "Full" : c.seats);
+
+  document.getElementById("modal").style.display = "block";
+}
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+}
+
+// Events
+document.getElementById("filterDept").onchange = render;
+document.getElementById("sortSeats").onchange = render;
+document.getElementById("availableOnly").onchange = render;
+document.getElementById("search").oninput = render;
+
+// Initial render
+render();
+list.innerHTML += `
+  <div class="course" onclick="showDetails(${index})">
+
+    <div class="top">
+      <span>${c.dept}</span>
+      <span class="badge ${c.seats===0?'full':'open'}">
+        ${c.seats===0?'FULL':'OPEN'}
+      </span>
+    </div>
+
+    <h3>${name}</h3>
+
+    <div class="bottom">
+      <span>
+        <b>${c.seats===0?'Full':c.seats}</b>
+      </span>
+
+      <button onclick="event.stopPropagation(); enroll(${index})"
+        ${c.seats===0 ? 'disabled' : ''}>
+        ${c.seats===0 ? 'Locked' : 'Enroll Now'}
+      </button>
+    </div>
+
+  </div>
+`;
+
+</script>
+
+</body>
+</html>
